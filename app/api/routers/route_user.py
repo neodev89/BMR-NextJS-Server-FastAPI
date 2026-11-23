@@ -15,6 +15,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.model import (
     ResponseAPI,
     UserModel,
+    Sessions,
+    SessionTokenUser,
     UserValueModel,
     JoinedUserTabModel,
     StatisticUser,
@@ -51,6 +53,7 @@ from app.api.crud.statistic_crud import (
     get_all_statistic_user,
     get_user_values_with_name
 )
+from app.api.services.create_token_session import create_token_session_user
 from app.api.services.replace_dec_separator import replace_dec_separator
 from app.api.services.format_date import format_italian_date
 from app.utils.response_example import make_response_example
@@ -92,15 +95,15 @@ env = Environment(loader=FileSystemLoader("templates"))
 resend.api_key = os.environ.get("RESEND_KEY")
 
 @routes.get(
-    "/api/get-user",
-    response_model=ResponseAPI[UserModel | None],
+    "/api/get-login-session-user",
+    response_model=ResponseAPI[SessionTokenUser | None],
     responses={
         **make_response_example(
             success=False, message="utente non registrato!", data=None, statusRes=404
         ),
     },
 )
-async def get_user(email: str, db: AsyncSession = Depends(get_db)):
+async def get_login_session_user(email: str, db: AsyncSession = Depends(get_db)):
     try:
         stmt = select(User).where(User.email == email)
         result = await db.execute(stmt)
@@ -114,86 +117,45 @@ async def get_user(email: str, db: AsyncSession = Depends(get_db)):
                 status=409,
             )
 
-        return ResponseAPI[UserModel](
-            success=True, message="Utente caricato correttamente", data=row, status=200
+        return ResponseAPI[User](
+            success=True, 
+            message="Utente caricato correttamente", 
+            data=row, 
+            status=200
         )
     except Exception as e:
         return ResponseAPI[Any](
-            success=False, message="Errore nella chiamata API", data=str(e), status=500
+            success=False, 
+            message="Errore nella chiamata API", 
+            data=str(e), 
+            status=500
         )
 
 
 @routes.post(
-    "/api/sign-up",
-    response_model=ResponseAPI[UserModel | None],
-    responses={
-        **make_response_example(
-            success=False,
-            message="Registrazione utente fallita!",
-            data=None,
-            statusRes=500,
-        ),
-        **make_response_example(
-            success=False, message="Utente già registrato!", data=None, statusRes=409
-        ),
-        **make_response_example(
-            success=False, message="Dati input non validi!", data=None, statusRes=400
-        ),
-    },
+    "/api/login-session-user",
+    response_model=ResponseAPI[SessionTokenUser | str | None],
 )
-async def sign_up_user(email: str, password: str, db: AsyncSession = Depends(get_db)):
+async def login_session_user(db: AsyncSession = Depends(get_db)):
     try:
-        # 1) Validazione input
-        if not isinstance(email, str) or not isinstance(password, str):
-            return ResponseAPI[None](
-                success=False, message="Dati input non validi", data=None, status=400
-            )
-
-        # 2) Controllo utente esistente
-        stmt = select(User).where(User.email == email)
-        result = await db.execute(stmt)
-        raw = result.scalar_one_or_none()
-
-        if raw is not None:
-            return ResponseAPI[None](
-                success=False,
-                message="L'utente risulta già registrato",
-                data=None,
-                status=409,
-            )
-
-        # 3) Hash password
-        hashed_pw = hash_password(password)
-
-        # 4) Token basato sull'email
-        hashed_email = hashlib.sha256(email.encode()).hexdigest()
-
-        # 5) UUID corretto
-        id = uuid.uuid4()
-
-        # 6) Creazione nuovo utente
-        new_user = UserModel(
-            id=id,
-            created_at=datetime.now(),
-            user_name=email,
-            password=hashed_pw,
-            token=hashed_email,
+        # Se invece la funzione è async:
+        raw_token, token_hash = await create_token_session_user()
+        
+        new_session = SessionTokenUser(
+            raw=raw_token, 
+            hash=token_hash
         )
-
-        db.add(new_user)
-        await db.commit()
-        await db.refresh(new_user)
-
-        return ResponseAPI[UserModel](
+        
+        return ResponseAPI[SessionTokenUser](
             success=True,
-            message="Utente registrato correttamente!",
-            data=new_user,
-            status=200,
-        )
+            message="Token oscurato generato!",
+            data=new_session,
+            status=200
+        )        
 
     except Exception as e:
         return ResponseAPI[Any](
-            success=False, message="API Fallita!", data=str(e), status=500
+            success=False, message=f"API Fallita per errore {str(e)}", data=str(e), status=500
         )
 
 

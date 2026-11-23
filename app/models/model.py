@@ -16,12 +16,22 @@ class ResponseAPI(GenericModel, Generic[T]):
     status: int
     
 class UserModel(BaseModel):
-    id: uuid.UUID
+    id: str
     created_at: datetime
     user_name: str
     password: str
     name: str
     token: str
+    
+class Sessions(BaseModel):
+    id: uuid.UUID
+    token_hash: str
+    user_id: str
+    expires_at: int
+    
+class SessionTokenUser(BaseModel):
+    raw: str
+    hash: str
     
 @dataclass
 class CSVResult:

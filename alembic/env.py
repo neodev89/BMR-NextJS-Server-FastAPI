@@ -8,6 +8,7 @@ from app.core.database import Base
 from app.models_db.users import User
 from app.models_db.user_value import UserValue
 from app.models_db.statistic_users import StatisticUserMapped
+from app.models_db.sessions import Sessions
 from app.core.config import settings
 
 config = context.config
