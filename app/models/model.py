@@ -1,7 +1,7 @@
 # qui inserire le classi per inferire le Response API
 from pydantic import BaseModel, ConfigDict, Field, BeforeValidator
 from pydantic.generics import GenericModel
-from typing import Optional, TypeVar, Generic, List, Annotated, Any
+from typing import Optional, TypeVar, Generic, List, Annotated, Any, Literal
 import uuid
 from datetime import datetime
 from dataclasses import dataclass
@@ -9,12 +9,17 @@ import io
 
 T = TypeVar("T")
 
+
 class ResponseAPI(GenericModel, Generic[T]):
     success: bool
     message: str
-    data: T
+    data: T | None = None
     status: int
-    
+
+# creo una class per riutilizzare la funzione di JSONResponse
+class JSONResponseApi(BaseModel, Generic[T]):
+    payload: ResponseAPI[T]
+    mode: Literal["json", "python"] = "json"
 class UserModel(BaseModel):
     id: str
     created_at: datetime
@@ -22,24 +27,29 @@ class UserModel(BaseModel):
     password: str
     name: str
     token: str
-    
+
+
 class Sessions(BaseModel):
     id: uuid.UUID
+    email: str
     token_hash: str
     user_id: str
     expires_at: int
-    
+
+
 class SessionTokenUser(BaseModel):
     raw: str
     hash: str
-    
+
+
 @dataclass
 class CSVResult:
     filename: str
     output: io.StringIO
-    
+
+
 def parse_italian_float(value: Any) -> float:
-    """Validator che converte stringhe da form 
+    """Validator che converte stringhe da form
     (es. '70,5' o '70.5') o numeri in float."""
     if isinstance(value, str):
         # Normalizza sostituendo la virgola con il punto e rimuove spazi bianchi
@@ -47,8 +57,10 @@ def parse_italian_float(value: Any) -> float:
         return float(cleaned_str)
     return float(value)
 
+
 Italian_float = Annotated[float, BeforeValidator(parse_italian_float)]
-    
+
+
 class UserValueModel(BaseModel):
     id: int
     created_at: datetime
@@ -64,13 +76,15 @@ class UserValueModel(BaseModel):
     age: int = Field(..., ge=0, le=120, description="Età in anni")
     bmr: Italian_float = Field(..., gt=0, description="BMR in kcal")
     activity: str
-    
+
+
 class JoinedUserTabModel(BaseModel):
     # model_config = ConfigDict(from_attributes=True)
 
     user_value: List[UserValueModel]
-    name: str  
-    
+    name: str
+
+
 class StatisticUser(BaseModel):
     token: str
     email: str
@@ -93,7 +107,8 @@ class StatisticUser(BaseModel):
     # datetime nativo (Pydantic lo serializzerà in ISO-8601 string nel JSON finale)
     creations_date: datetime = Field(default_factory=datetime.now)
     list_order: List[int]
-       
+
+
 class PDFStatisticData(BaseModel):
     token: str
     email: str
@@ -113,12 +128,14 @@ class PDFStatisticData(BaseModel):
 
     creations_date: str
     list_order: List[int]
-       
+
+
 class PropsFoodModel(BaseModel):
     nome: str
     calorie_100g: int
     unita: str
-    
+
+
 class VociListaFood(BaseModel):
     primi_e_cereali: List[PropsFoodModel]
     carni_e_salumi: List[PropsFoodModel]
@@ -128,8 +145,9 @@ class VociListaFood(BaseModel):
     frutta: List[PropsFoodModel]
     condimenti_e_grassi: List[PropsFoodModel]
     dolci_e_colazioni: List[PropsFoodModel]
-    
+
+
 class FoodValueModel(BaseModel):
     cibi_italiani_calorie_100g: VociListaFood
-    
+
     model_config = ConfigDict(from_attributes=True)

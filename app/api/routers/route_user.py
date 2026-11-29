@@ -7,7 +7,7 @@ from fastapi import (
     HTTPException, 
     Depends
 )
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, JSONResponse
 import resend
 import csv
 import io
@@ -53,10 +53,15 @@ from app.api.crud.statistic_crud import (
     get_all_statistic_user,
     get_user_values_with_name
 )
+from app.api.crud.sessions_crud import get_login_session_user_to_db
 from app.api.services.create_token_session import create_token_session_user
+from app.api.services.append_new_token_user import append_new_token_user
 from app.api.services.replace_dec_separator import replace_dec_separator
 from app.api.services.format_date import format_italian_date
+
+from app.utils.json_resp import create_json_responses
 from app.utils.response_example import make_response_example
+
 from app.api.services.send_pdf_email import creation_email
 from collections import Counter
 from dotenv import load_dotenv
@@ -99,7 +104,10 @@ resend.api_key = os.environ.get("RESEND_KEY")
     response_model=ResponseAPI[SessionTokenUser | None],
     responses={
         **make_response_example(
-            success=False, message="utente non registrato!", data=None, statusRes=404
+            success=False, 
+            message="utente non registrato!", 
+            data=None, 
+            statusRes=404
         ),
     },
 )
@@ -116,7 +124,6 @@ async def get_login_session_user(email: str, db: AsyncSession = Depends(get_db))
                 data=None,
                 status=409,
             )
-
         return ResponseAPI[User](
             success=True, 
             message="Utente caricato correttamente", 
@@ -130,6 +137,79 @@ async def get_login_session_user(email: str, db: AsyncSession = Depends(get_db))
             data=str(e), 
             status=500
         )
+
+@routes.post(
+    "/api/login-new-token-user",
+    response_model=ResponseAPI[list[Sessions] | str | None],
+    responses={
+        **make_response_example(
+            success=False,
+            message="Parametro email non passato o corrotto!",
+            data=None,
+            statusRes=404,
+        ),
+        **make_response_example(
+            success=False,
+            message="Errore nel server al momento della richiesta",
+            data=None,
+            statusRes=500
+        ),
+    }
+)
+async def login_new_token_user(email: str, db: AsyncSession = Depends(get_db)):
+    try:
+        if not email or not email.strip():
+            payload = ResponseAPI[None](
+                success=False,
+                message="Parametro email non trovato!",
+                data=None,
+                status=404
+            )
+            return create_json_responses(payload)    
+                
+        session_user = await get_login_session_user_to_db(email, db)
+        print(f"Oggetto ottenuto: {session_user}")                
+        if session_user is None:
+            payload = ResponseAPI[None](
+                success=False,
+                message="Nessuna sessione utente trovata!" ,
+                data=None,
+                status=404  
+            )
+            return create_json_responses(payload)
+        # new_token_hash = session_user.token_hash
+        # new_expires_at_ms = session_user.expires_at
+        # new_session_user = await append_new_token_user(session_user=session_user)
+        # if new_session_user is None:
+        #     return ResponseAPI[None](
+        #         success=False,
+        #         message="Nessuna sessione utente trovata!" ,
+        #         data=None,
+        #         status=404  
+        #     )
+            
+        # return ResponseAPI[Sessions](
+        #     success=True,
+        #     message="Sessione Utente Trovata!",
+        #     data=new_session_user,
+        #     status=200,
+        # )
+        payload = ResponseAPI[Sessions](
+            success=True,
+            message="API di prova" ,
+            data=session_user,
+            status=201  
+        )
+        return create_json_responses(payload)
+    
+    except Exception as e:
+        payload = ResponseAPI[str](
+            success=False,
+            message=f"Errore nella richiesta {str(e)}",
+            data=str(e),
+            status=500
+        )
+        return create_json_responses(payload)
 
 
 @routes.post(

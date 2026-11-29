@@ -1,5 +1,3 @@
-import uuid
-from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy import Integer, String, Numeric, TIMESTAMP, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, DeclarativeBase, relationship
 from app.core.database import Base
@@ -11,7 +9,6 @@ class User(Base):
     id: Mapped[str] = mapped_column(
         String,
         primary_key=True,
-        default=uuid.uuid4
     )
     created_at: Mapped[datetime] = mapped_column(
         TIMESTAMP(timezone=True), nullable=False
@@ -21,8 +18,8 @@ class User(Base):
     name: Mapped[str] = mapped_column(String, nullable=False)
     token: Mapped[str] = mapped_column(String, nullable=False)
     
-    sessions: Mapped[list["sessions"]] = relationship(
-        back_populates="User",
+    sessions: Mapped[list["Sessions"]] = relationship(
+        back_populates="user",
         cascade="all, delete-orphan"
     )
     
