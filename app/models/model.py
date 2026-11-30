@@ -20,6 +20,12 @@ class ResponseAPI(GenericModel, Generic[T]):
 class JSONResponseApi(BaseModel, Generic[T]):
     payload: ResponseAPI[T]
     mode: Literal["json", "python"] = "json"
+    
+class LoginUser(BaseModel):
+    user_name: str
+    password: str
+    name: str
+    
 class UserModel(BaseModel):
     id: str
     created_at: datetime
@@ -29,7 +35,7 @@ class UserModel(BaseModel):
     token: str
 
 
-class Sessions(BaseModel):
+class SessionsModel(BaseModel):
     id: uuid.UUID
     email: str
     token_hash: str

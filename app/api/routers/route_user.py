@@ -15,12 +15,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.model import (
     ResponseAPI,
     UserModel,
-    Sessions,
+    SessionsModel,
     SessionTokenUser,
     UserValueModel,
     JoinedUserTabModel,
     StatisticUser,
     PDFStatisticData,
+    LoginUser,
 )
 from app.models_db.user_value import UserValue
 from app.models_db.users import User
@@ -53,7 +54,7 @@ from app.api.crud.statistic_crud import (
     get_all_statistic_user,
     get_user_values_with_name
 )
-from app.api.crud.sessions_crud import get_login_session_user_to_db
+from app.api.services.append_new_token_user import append_new_token_user
 from app.api.services.create_token_session import create_token_session_user
 from app.api.services.append_new_token_user import append_new_token_user
 from app.api.services.replace_dec_separator import replace_dec_separator
@@ -140,7 +141,7 @@ async def get_login_session_user(email: str, db: AsyncSession = Depends(get_db))
 
 @routes.post(
     "/api/login-new-token-user",
-    response_model=ResponseAPI[list[Sessions] | str | None],
+    response_model=ResponseAPI[list[SessionsModel] | str | None],
     responses={
         **make_response_example(
             success=False,
@@ -156,48 +157,36 @@ async def get_login_session_user(email: str, db: AsyncSession = Depends(get_db))
         ),
     }
 )
-async def login_new_token_user(email: str, db: AsyncSession = Depends(get_db)):
+async def login_new_token_user(user: LoginUser, db: AsyncSession = Depends(get_db)):
     try:
-        if not email or not email.strip():
+        if not user:
             payload = ResponseAPI[None](
                 success=False,
-                message="Parametro email non trovato!",
+                message="Parametro utente non trovato!",
+                data=None,
+                status=400
+            )
+            print(f"L'errore generato deriva dal payload {payload}")
+            return create_json_responses(payload)    
+        
+        print(f"Mostra la email passata dal client: {user}")
+
+        email_user = unquote(user.user_name).lower().strip()
+        records = await append_new_token_user(email=email_user, db=db)
+        if records is None:
+            payload = ResponseAPI[None](
+                success=False,
+                message="Records non trovato!",
                 data=None,
                 status=404
             )
-            return create_json_responses(payload)    
-                
-        session_user = await get_login_session_user_to_db(email, db)
-        print(f"Oggetto ottenuto: {session_user}")                
-        if session_user is None:
-            payload = ResponseAPI[None](
-                success=False,
-                message="Nessuna sessione utente trovata!" ,
-                data=None,
-                status=404  
-            )
+            print(f"L'errore generato deriva dal payload {payload}")
             return create_json_responses(payload)
-        # new_token_hash = session_user.token_hash
-        # new_expires_at_ms = session_user.expires_at
-        # new_session_user = await append_new_token_user(session_user=session_user)
-        # if new_session_user is None:
-        #     return ResponseAPI[None](
-        #         success=False,
-        #         message="Nessuna sessione utente trovata!" ,
-        #         data=None,
-        #         status=404  
-        #     )
-            
-        # return ResponseAPI[Sessions](
-        #     success=True,
-        #     message="Sessione Utente Trovata!",
-        #     data=new_session_user,
-        #     status=200,
-        # )
-        payload = ResponseAPI[Sessions](
+        
+        payload = ResponseAPI[str](
             success=True,
             message="API di prova" ,
-            data=session_user,
+            data=email_user,
             status=201  
         )
         return create_json_responses(payload)
@@ -220,22 +209,34 @@ async def login_session_user(db: AsyncSession = Depends(get_db)):
     try:
         # Se invece la funzione è async:
         raw_token, token_hash = await create_token_session_user()
+        if not raw_token and not token_hash:
+            payload = ResponseAPI[None](
+                success=False,
+                message="Token offuscato non generato!",
+                data=None,
+                status=400,
+            )
+            return create_json_responses(payload)
         
         new_session = SessionTokenUser(
             raw=raw_token, 
             hash=token_hash
         )
         
-        return ResponseAPI[SessionTokenUser](
+        payload = ResponseAPI[SessionTokenUser](
             success=True,
             message="Token oscurato generato!",
             data=new_session,
             status=200
         )        
+        return create_json_responses(payload)
 
     except Exception as e:
-        return ResponseAPI[Any](
-            success=False, message=f"API Fallita per errore {str(e)}", data=str(e), status=500
+        return ResponseAPI[str](
+            success=False, 
+            message=f"API Fallita per errore {str(e)}", 
+            data=str(e), 
+            status=500
         )
 
 

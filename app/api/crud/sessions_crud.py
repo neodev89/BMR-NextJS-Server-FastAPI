@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, insert, values
 from urllib.parse import unquote
 from app.models_db.sessions import Sessions
-from app.models.model import Sessions as SessionPy
+from app.models.model import SessionsModel
 from urllib.parse import unquote
 
 async def get_login_session_user_to_db(email: str, db: AsyncSession) -> Sessions | None:
@@ -12,20 +12,14 @@ async def get_login_session_user_to_db(email: str, db: AsyncSession) -> Sessions
     
     email_user = unquote(email).lower().strip()
     
-    stmt = select(Sessions).where(Sessions.email == email)
+    stmt = select(Sessions).where(Sessions.email == email_user)
     res = await db.execute(stmt)
-    source = res.scalar_one_or_none()
+    source = res.scalars().all()
 
     if source is None:
         return None
 
-    return SessionsPy(
-        id=source["id"],
-        email=source["email"],
-        token_hash=source["token_hash"],
-        user_id=source["user_id"],
-        expires_at=source["expires_at"]
-    )
+    return source
 
 
 async def update_session_token(
