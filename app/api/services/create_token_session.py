@@ -17,6 +17,6 @@ async def create_token_session_user() -> tuple[str, str] | None:
     return raw_token, token_hash
 
 
-def get_session_expiry(days: int = 7) -> int:
-    expiry_dt = datetime.now(timezone.utc) + timedelta(days=days)
+def get_session_expiry(minutes: int = 1) -> int:
+    expiry_dt = datetime.now(timezone.utc) + timedelta(minutes=minutes)
     return int(expiry_dt.timestamp() * 1000)

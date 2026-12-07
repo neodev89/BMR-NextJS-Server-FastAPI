@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.crud.sessions_crud import get_login_session_user_to_db
 from app.api.crud.sessions_crud import update_session_token
 from app.api.crud.registered_crud import update_registered_user
+
 from app.api.services.create_token_session import (
     create_token_session_user,
     get_session_expiry,
@@ -37,8 +38,8 @@ async def append_new_token_user(
         return last_session_user
 
     _, token_hash = await create_token_session_user()
-    new_expires_at_ms = get_session_expiry(days=1)
-
+    new_expires_at_ms = get_session_expiry(minutes=1)
+    
     updated = await update_session_token(
         db=db,
         email=last_session_user.email,
@@ -50,7 +51,7 @@ async def append_new_token_user(
     update_register = await update_registered_user(
         email=email_user, token=token_hash, db=db
     )
-
+    
     if updated & update_register:
         return SessionsModel(
             id=last_session_user.id,

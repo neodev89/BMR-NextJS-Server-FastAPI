@@ -165,12 +165,6 @@ async def login_new_token_user(
             data=SessionsModel.model_validate(records),
             status=201  
         )
-        payload_prova = ResponseAPI[str](
-            success=True,
-            message="Sessione utente confermata!" ,
-            data="Prova",
-            status=201  
-        )
         return create_json_responses(payload=payload_res)
     
     except Exception as e:

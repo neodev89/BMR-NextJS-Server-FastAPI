@@ -95,6 +95,11 @@ class UserValueModel(BaseModel):
     age: int = Field(..., ge=0, le=120, description="Età in anni")
     bmr: Italian_float = Field(..., gt=0, description="BMR in kcal")
     activity: str
+    
+class ListUserValueModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    
+    user_data: List[UserValueModel]
 
 
 class JoinedUserTabModel(BaseModel):

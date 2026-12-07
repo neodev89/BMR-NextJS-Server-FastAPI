@@ -51,9 +51,10 @@ async def update_registered_user(
         )
     )
     res = await db.execute(stmt)
+    source = res.scalar_one_or_none()
     await db.commit()
     
-    parsed = UserModel.model_validate(res)
+    parsed = UserModel.model_validate(source)
     if not parsed:
         return None
     return parsed

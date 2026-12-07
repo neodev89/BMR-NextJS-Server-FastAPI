@@ -1,6 +1,5 @@
-from sqlalchemy import update, and_
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, insert, values
+from sqlalchemy import select, insert, values, update, and_
 from app.models_db.sessions import Sessions
 from app.models.model import SessionsModel
 from urllib.parse import unquote
@@ -28,7 +27,7 @@ async def update_session_token(
     new_expires_at_ms: int,
 ) -> bool:
     if not email or not email.strip():
-        return None
+        return False
         
     stmt = (
         update(Sessions)
