@@ -16,17 +16,26 @@ class ResponseAPI(GenericModel, Generic[T]):
     data: T | None = None
     status: int
 
+class UserNotFoundError(Exception):
+    pass
+
+
+class EmptyBmrListError(Exception):
+    pass
+
 # creo una class per riutilizzare la funzione di JSONResponse
 class JSONResponseApi(BaseModel, Generic[T]):
     payload: ResponseAPI[T]
     mode: Literal["json", "python"] = "json"
     
 class LoginUser(BaseModel):
-    user_name: str
-    password: str
     name: str
+    password: str
+    user_name: str
     
 class UserModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: str
     created_at: datetime
     user_name: str
@@ -36,7 +45,9 @@ class UserModel(BaseModel):
 
 
 class SessionsModel(BaseModel):
-    id: uuid.UUID
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
     email: str
     token_hash: str
     user_id: str
@@ -68,6 +79,8 @@ Italian_float = Annotated[float, BeforeValidator(parse_italian_float)]
 
 
 class UserValueModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    
     id: int
     created_at: datetime
     user_name: str
@@ -92,6 +105,8 @@ class JoinedUserTabModel(BaseModel):
 
 
 class StatisticUser(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    
     token: str
     email: str
     name: str

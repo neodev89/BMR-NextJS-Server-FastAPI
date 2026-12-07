@@ -5,7 +5,8 @@ from fastapi import (
     Response, 
     status, 
     HTTPException, 
-    Depends
+    Depends,
+    Body
 )
 from fastapi.responses import StreamingResponse, JSONResponse
 import resend
@@ -67,6 +68,7 @@ from app.api.services.send_pdf_email import creation_email
 from collections import Counter
 from dotenv import load_dotenv
 from pathlib import Path
+from pydantic import EmailStr
 
 # Trova la cartella corrente del file in cui ti trovi
 current_file_dir = Path(__file__).resolve().parent
@@ -95,59 +97,39 @@ print("✅ RESEND_FROM caricato correttamente:", resend_from)
 # Test immediato per vedere se ora lo legge
 print("DEBUG RESEND_FROM:", resend_from)
 
-routes = APIRouter()
+routes = APIRouter(prefix="/api", tags=["user-token"])
 
 env = Environment(loader=FileSystemLoader("templates"))
 resend.api_key = os.environ.get("RESEND_KEY")
 
-@routes.get(
-    "/api/get-login-session-user",
-    response_model=ResponseAPI[SessionTokenUser | None],
-    responses={
-        **make_response_example(
-            success=False, 
-            message="utente non registrato!", 
-            data=None, 
-            statusRes=404
-        ),
-    },
-)
-async def get_login_session_user(email: str, db: AsyncSession = Depends(get_db)):
-    try:
-        stmt = select(User).where(User.email == email)
-        result = await db.execute(stmt)
-        row = result.scalar_one_or_none()
-
-        if row is None:
-            return ResponseAPI[None](
-                success=False,
-                message="L'utente non risulta registrato",
-                data=None,
-                status=409,
-            )
-        return ResponseAPI[User](
-            success=True, 
-            message="Utente caricato correttamente", 
-            data=row, 
-            status=200
-        )
-    except Exception as e:
-        return ResponseAPI[Any](
-            success=False, 
-            message="Errore nella chiamata API", 
-            data=str(e), 
-            status=500
-        )
 
 @routes.post(
-    "/api/login-new-token-user",
+    "/login-new-token-user",
     response_model=ResponseAPI[list[SessionsModel] | str | None],
     responses={
         **make_response_example(
             success=False,
             message="Parametro email non passato o corrotto!",
+            data=SessionsModel(
+                id="0",
+                email="",
+                token_hash="",
+                user_id="",
+                expires_at=1
+            ),
+            statusRes=201,
+        ),
+        **make_response_example(
+            success=False,
+            message="Parametro email non passato o corrotto!",
             data=None,
             statusRes=404,
+        ),
+        **make_response_example(
+            success=False,
+            message="Attenzione! Il parametro passato dal client presenta errori critici",
+            data=None,
+            statusRes=422,
         ),
         **make_response_example(
             success=False,
@@ -157,22 +139,16 @@ async def get_login_session_user(email: str, db: AsyncSession = Depends(get_db))
         ),
     }
 )
-async def login_new_token_user(user: LoginUser, db: AsyncSession = Depends(get_db)):
+async def login_new_token_user(
+    user: LoginUser = Body(embed=True), 
+    db: AsyncSession = Depends(get_db)
+):
     try:
-        if not user:
-            payload = ResponseAPI[None](
-                success=False,
-                message="Parametro utente non trovato!",
-                data=None,
-                status=400
-            )
-            print(f"L'errore generato deriva dal payload {payload}")
-            return create_json_responses(payload)    
-        
-        print(f"Mostra la email passata dal client: {user}")
+        email = user.user_name.strip()
+        print(f"EMAIL UTENTE INSERITA: {email}")
+        records = await append_new_token_user(email=email, db=db)
+        print(f"Cosa ritorna il record generato? {records}")
 
-        email_user = unquote(user.user_name).lower().strip()
-        records = await append_new_token_user(email=email_user, db=db)
         if records is None:
             payload = ResponseAPI[None](
                 success=False,
@@ -183,26 +159,32 @@ async def login_new_token_user(user: LoginUser, db: AsyncSession = Depends(get_d
             print(f"L'errore generato deriva dal payload {payload}")
             return create_json_responses(payload)
         
-        payload = ResponseAPI[str](
+        payload_res = ResponseAPI[SessionsModel](
             success=True,
-            message="API di prova" ,
-            data=email_user,
+            message="Sessione utente confermata!" ,
+            data=SessionsModel.model_validate(records),
             status=201  
         )
-        return create_json_responses(payload)
+        payload_prova = ResponseAPI[str](
+            success=True,
+            message="Sessione utente confermata!" ,
+            data="Prova",
+            status=201  
+        )
+        return create_json_responses(payload=payload_res)
     
     except Exception as e:
-        payload = ResponseAPI[str](
+        payload = ResponseAPI[Any](
             success=False,
-            message=f"Errore nella richiesta {str(e)}",
+            message="Chiamata API Fallita!",
             data=str(e),
             status=500
         )
-        return create_json_responses(payload)
+        return create_json_responses(payload=payload)
 
 
 @routes.post(
-    "/api/login-session-user",
+    "/login-session-user",
     response_model=ResponseAPI[SessionTokenUser | str | None],
 )
 async def login_session_user(db: AsyncSession = Depends(get_db)):
@@ -240,212 +222,3 @@ async def login_session_user(db: AsyncSession = Depends(get_db)):
         )
 
 
-@routes.post(
-    "/api/login-user",
-    response_model=ResponseAPI[UserModel | None],
-    responses={
-        **make_response_example(
-            success=False,
-            message="Utente non ancora registrato!",
-            data=None,
-            statusRes=404,
-        ),
-    },
-)
-async def login_user(email: str, db: AsyncSession = Depends(get_db)):
-    try:
-        stmt = select(User).where(User.email == email)
-        res = await db.execute(stmt)
-        row = res.scalar_one_or_none()
-
-        if row is None:
-            return ResponseAPI[None](
-                success=False,
-                message="L'utente non risulta registrato",
-                data=None,
-                status=404,
-            )
-
-        return ResponseAPI[UserModel](
-            success=True,
-            message="Utente loggato!",
-            data=row,
-            status=200,
-        )
-
-    except Exception as e:
-        return ResponseAPI[Any](
-            success=False, message="Errore chiamata API", data=str(e), status=500
-        )
-
-
-@routes.get(
-    "/api/statistic-for-user",
-    response_model=ResponseAPI[StatisticUser | None | Any],
-    responses={
-        **make_response_example(
-            success=False,
-            message="L'utente non ha mai usato l'App",
-            data=None,
-            statusRes=404,
-        ),
-    },
-)
-async def statistic_for_user(email: str, db: AsyncSession = Depends(get_db)):
-    try:
-        if not email or not email.strip():
-            return ResponseAPI[None](
-                success=False, message="Nessuna email valida", data=None, status=400
-            )
-            
-        email_user = unquote(email).strip().lower()
-
-        # Deleghiamo tutto al Service Layer
-        statistic_data, message = await process_and_save_statistic(email_user, db)
-
-        return ResponseAPI[StatisticUser](
-            success=True,
-            message=message,
-            data=statistic_data,
-            status=200,
-        )
-
-    except ValueError as ve:
-        error_msg = str(ve)
-        if error_msg == "USER_NOT_FOUND":
-            return ResponseAPI[None](
-                success=False, 
-                message="La lista da DB è vuota!", 
-                data=None, 
-                status=404
-            )
-        if error_msg == "EMPTY_BMR_LIST":
-            return ResponseAPI[None](
-                success=False, 
-                message="La lista BMR dell'utente è vuota", 
-                data=None, 
-                status=404
-            )
-        raise ve
-
-    except Exception as e:
-        return ResponseAPI[Any](
-            success=False, 
-            message="Chiamata API fallita e utente non salvato a database!", 
-            data=str(e), 
-            status=500
-        )
-
-def render_pdf(html: str) -> bytes:
-    return HTML(string=html).write_pdf()
-
-@routes.post("/api/stat-pdf")
-async def stat_pdf(stat: StatisticUser):
-    
-    new_statistic = PDFStatisticData(
-        token=stat.token,
-        email=stat.email,
-        name=stat.name,
-        list_weight=replace_dec_separator(stat.list_weight),
-        list_height=replace_dec_separator(stat.list_height),
-        list_age=stat.list_age,
-        list_activity=stat.list_activity,
-        list_bmr=replace_dec_separator(stat.list_bmr),
-        average_weight=replace_dec_separator(stat.average_weight),
-        average_height=replace_dec_separator(stat.average_height),
-        average_age=stat.average_age,
-        average_activity=stat.average_activity,
-        average_bmr=replace_dec_separator(stat.average_bmr),
-        creations_date=format_italian_date(stat.creations_date),
-        list_order=stat.list_order,
-    )
-    
-    template = env.get_template("bmr_template.html")
-    stat.list_order = list(range(len(new_statistic.list_bmr)))
-    html = template.render(stat=new_statistic)
-
-    # WeasyPrint è sincrono → lo spostiamo in threadpool
-    pdf_bytes = await asyncio.to_thread(render_pdf, html)
-
-    return StreamingResponse(
-        io.BytesIO(pdf_bytes),
-        media_type="application/pdf",
-        headers={"Content-Disposition": "inline; filename=bmr_statistiche.pdf"}
-    )
-    
-    
-@routes.get("/api/export-statistic-for-user/csv")
-async def download_statistic_csv(email: str, db: AsyncSession = Depends(get_db)):
-    try:
-        # Controllo se l'email è None o una stringa vuota
-        if not email or not email.strip():
-            return ResponseAPI[None](
-                success=False,
-                message="Email non definita",
-                data=None,
-                status=400,
-            )
-            
-        email_user = unquote(email).strip().lower()
-        
-        records = await get_all_statistic_user(db, email_user)
-        
-        if not records:
-            return ResponseAPI[None](
-                success=False,
-                message="Nessun utente corrispondente alla mail",
-                data=None,
-                status=404
-            )
-                   
-        csv_service_def = await csv_process_service(records=records, email_user=email_user)
-        if not csv_service_def:
-            return ResponseAPI[None](
-                success=False,
-                message="il CSV non è stato creato!",
-                data=None,
-                status=400
-            )
-        
-        return StreamingResponse(
-            iter([csv_service_def.output.getvalue()]),
-            media_type="text/csv",
-            headers={
-                "Content-Disposition": f"attachment; filename={csv_service_def.filename}"
-            }
-        )
-        
-    except Exception as e:
-        return ResponseAPI[Any](
-            success=False,
-            message=f"API Fallita a causa dell'errore {e}",
-            data=None,
-            status=500,
-        )
-        
-@routes.post("/api/send-statistic-pdf")
-async def send_statistic_user_pdf(stat_user: StatisticUser):
-    try:
-        # 1. Genera il PDF in memoria e prepara il dizionario per Resend tramite il servizio
-        params = await creation_email(stat_user, resend_from=resend_from)
-        
-        # 2. Invia effettivamente l'email tramite l'SDK di Resend
-        email_response = resend.Emails.send(params)
-        print("✅ Email inviata con successo! Risposta grezza di Resend:", email_response)
-
-        # 3. Restituisci la risposta di successo al client
-        return ResponseAPI[dict](
-            success=True,
-            message="Report BMR generato e inviato via email con successo!",
-            data={"resend_response": email_response},
-            status=200
-        )
-        
-    except Exception as e:
-        print(f"❌ Errore critico durante l'invio: {str(e)}")
-        return ResponseAPI[None](
-            success=False,
-            message=f"Invio API fallito a causa di: {str(e)}",
-            data=None,
-            status=500,
-        )

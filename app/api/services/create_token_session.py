@@ -2,6 +2,7 @@ import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
 
+
 async def create_token_session_user() -> tuple[str, str] | None:
     """
     Restituisce (raw_token, token_hash):
@@ -9,11 +10,13 @@ async def create_token_session_user() -> tuple[str, str] | None:
     - token_hash va salvato nel database
     """
     raw_token = secrets.token_urlsafe(32)
-    token_hash = hashlib.sha256(raw_token.encode('utf-8')).hexdigest()
+    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
     if not raw_token and not token_hash:
         return None
-    
+
     return raw_token, token_hash
 
-def get_session_expiry(days: int = 7) -> datetime:
-    return int(datetime.now(timezone.utc) + timedelta(days=days).timestamp() * 1000)
+
+def get_session_expiry(days: int = 7) -> int:
+    expiry_dt = datetime.now(timezone.utc) + timedelta(days=days)
+    return int(expiry_dt.timestamp() * 1000)

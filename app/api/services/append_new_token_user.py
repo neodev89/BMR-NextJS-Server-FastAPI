@@ -2,6 +2,8 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.crud.sessions_crud import get_login_session_user_to_db
+from app.api.crud.sessions_crud import update_session_token
+from app.api.crud.registered_crud import update_registered_user
 from app.api.services.create_token_session import (
     create_token_session_user,
     get_session_expiry,
@@ -10,13 +12,17 @@ from app.models.model import SessionsModel
 
 from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
+from pydantic import EmailStr
 
 
 async def append_new_token_user(
-    email: str,
+    email: EmailStr,
     db: AsyncSession,
 ) -> SessionsModel | None:
-    session_user = await get_login_session_user_to_db(email, db)
+
+    email_user = email.strip()
+
+    session_user = await get_login_session_user_to_db(email_user, db)
     if not session_user:
         return None
 
@@ -41,7 +47,11 @@ async def append_new_token_user(
         new_expires_at_ms=new_expires_at_ms,
     )
 
-    if updated:
+    update_register = await update_registered_user(
+        email=email_user, token=token_hash, db=db
+    )
+
+    if updated & update_register:
         return SessionsModel(
             id=last_session_user.id,
             email=last_session_user.email,

@@ -4,15 +4,16 @@ from app.models.model import UserValueModel, JoinedUserTabModel, StatisticUser
 from app.models_db.statistic_users import StatisticUserMapped
 from app.utils.calculate_statistic import calculate_user_statistics
 from app.api.crud import statistic_crud
+from pydantic import EmailStr
 
-async def process_and_save_statistic(email_user: str, db: AsyncSession) -> tuple[StatisticUser | None, str]:
+async def process_and_save_statistic(email: EmailStr, db: AsyncSession) -> tuple[StatisticUser | None, str]:
     """
     Gestisce l'intera logica di business: recupero dati, calcolo, 
     controllo duplicati e salvataggio condizionale.
     Ritorna una tupla (dati_statistica, messaggio).
     """
     # 1. Recupero dati dal CRUD
-    rows = await statistic_crud.get_user_values_with_name(db, email_user)
+    rows = await statistic_crud.get_user_values_with_name(db, email)
     if not rows:
         raise ValueError("USER_NOT_FOUND")
 
@@ -49,7 +50,7 @@ async def process_and_save_statistic(email_user: str, db: AsyncSession) -> tuple
         raise RuntimeError("CALCULATION_FAILED")
 
     # 3. Controllo duplicati tramite l'ultimo record salvato
-    last_stat = await statistic_crud.get_last_user_statistic(db, email_user)
+    last_stat = await statistic_crud.get_last_user_statistic(db, email)
     
     is_duplicate = False
     if last_stat:
@@ -62,7 +63,7 @@ async def process_and_save_statistic(email_user: str, db: AsyncSession) -> tuple
         # 4. Creazione e salvataggio del nuovo snapshot
         db_statistic = StatisticUserMapped(
             token=new_s_u.token,
-            email=email_user,
+            email=email,
             name=user_name_from_db,
             list_weight=new_s_u.list_weight,
             list_height=new_s_u.list_height,
