@@ -53,6 +53,14 @@ class SessionsModel(BaseModel):
     user_id: str
     expires_at: int
 
+class SessionDataRawToken(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    email: str
+    raw_token: str
+    user_id: str
+    expires_at: int
 
 class SessionTokenUser(BaseModel):
     raw: str

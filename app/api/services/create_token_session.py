@@ -1,5 +1,6 @@
 import hashlib
 import secrets
+import time
 from datetime import datetime, timedelta, timezone
 
 
@@ -17,6 +18,7 @@ async def create_token_session_user() -> tuple[str, str] | None:
     return raw_token, token_hash
 
 
-def get_session_expiry(minutes: int = 1) -> int:
-    expiry_dt = datetime.now(timezone.utc) + timedelta(minutes=minutes)
-    return int(expiry_dt.timestamp() * 1000)
+
+def get_expires_at_ms(ttl_ms: int = 1) -> int:
+    now_ms = int(time.time() * 1000)
+    return now_ms + ttl_ms

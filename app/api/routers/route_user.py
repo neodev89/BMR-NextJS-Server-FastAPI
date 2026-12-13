@@ -18,6 +18,7 @@ from app.models.model import (
     UserModel,
     SessionsModel,
     SessionTokenUser,
+    SessionDataRawToken,
     UserValueModel,
     JoinedUserTabModel,
     StatisticUser,
@@ -142,7 +143,7 @@ resend.api_key = os.environ.get("RESEND_KEY")
 async def login_new_token_user(
     user: LoginUser = Body(embed=True), 
     db: AsyncSession = Depends(get_db)
-):
+) -> ResponseAPI[SessionDataRawToken | Any | None]:
     try:
         email = user.user_name.strip()
         print(f"EMAIL UTENTE INSERITA: {email}")
@@ -159,10 +160,10 @@ async def login_new_token_user(
             print(f"L'errore generato deriva dal payload {payload}")
             return create_json_responses(payload)
         
-        payload_res = ResponseAPI[SessionsModel](
+        payload_res = ResponseAPI[SessionDataRawToken](
             success=True,
             message="Sessione utente confermata!" ,
-            data=SessionsModel.model_validate(records),
+            data=SessionDataRawToken.model_validate(records),
             status=201  
         )
         return create_json_responses(payload=payload_res)

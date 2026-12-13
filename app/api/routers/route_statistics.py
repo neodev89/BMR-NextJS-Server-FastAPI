@@ -36,6 +36,23 @@ async def statistic_for_user_review(
             db=db,
             email=normalized_email,
         )
+        if not statistic_data:
+            payload_err = ResponseAPI[None](
+                success=False,
+                message=message,
+                data=None,
+                status=status.HTTP_404_NOT_FOUND
+            )
+            return create_json_responses(payload=payload_err)
+        
+        payload = ResponseAPI[StatisticUser](
+            success=True,
+            message=message,
+            data=statistic_data,
+            status=status.HTTP_200_OK,
+        )
+        return create_json_responses(payload=payload)
+
     except UserNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -47,13 +64,7 @@ async def statistic_for_user_review(
             detail="Storico BMR assente",
         ) from exc
 
-    payload = ResponseAPI[StatisticUser](
-        success=True,
-        message=message,
-        data=statistic_data,
-        status=status.HTTP_200_OK,
-    )
-    return create_json_responses(payload=payload)
+
 
 
 def render_pdf(html: str) -> bytes:

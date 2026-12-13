@@ -6,7 +6,10 @@ from app.utils.calculate_statistic import calculate_user_statistics
 from app.api.crud import statistic_crud
 from pydantic import EmailStr
 
-async def process_and_save_statistic(email: EmailStr, db: AsyncSession) -> tuple[StatisticUser | None, str]:
+async def process_and_save_statistic(
+    email: EmailStr, 
+    db: AsyncSession
+) -> tuple[StatisticUser | None, str]:
     """
     Gestisce l'intera logica di business: recupero dati, calcolo, 
     controllo duplicati e salvataggio condizionale.
